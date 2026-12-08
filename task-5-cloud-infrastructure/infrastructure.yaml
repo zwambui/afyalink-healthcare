@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AfyaLink infrastructure deployment using AWS CloudFormation
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Existing EC2 key pair for SSH access
+
+  MyIP:
+    Type: String
+    Description: Your public IP address with /32 suffix
+    AllowedPattern: '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/32$'
+
+Resources:
+
+  AfyaLinkVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: AfyaLink-VPC
+
+  AfyaLinkSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref AfyaLinkVPC
+      CidrBlock: 10.20.1.0/24
+      MapPublicIpOnLaunch: true
+      AvailabilityZone: !Select
+        - 0
+        - !GetAZs ''
+      Tags:
+        - Key: Name
+          Value: AfyaLink-Public-Subnet
+
+  AfyaLinkInternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: AfyaLink-IGW
+
+  AttachInternetGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref AfyaLinkVPC
+      InternetGatewayId: !Ref AfyaLinkInternetGateway
+
+  AfyaLinkRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref AfyaLinkVPC
+      Tags:
+        - Key: Name
+          Value: AfyaLink-Public-RouteTable
+
+  AfyaLinkInternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachInternetGateway
+    Properties:
+      RouteTableId: !Ref AfyaLinkRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref AfyaLinkInternetGateway
+
+  AfyaLinkRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AfyaLinkSubnet
+      RouteTableId: !Ref AfyaLinkRouteTable
+
+  AfyaLinkSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure access to AfyaLink EC2
+      VpcId: !Ref AfyaLinkVPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref MyIP
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Name
+          Value: AfyaLink-Security-Group
+
+  AfyaLinkEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: ami-099461df1174192cf
+      InstanceType: t3.micro
+      KeyName: !Ref KeyName
+      SubnetId: !Ref AfyaLinkSubnet
+      SecurityGroupIds:
+        - !GetAtt AfyaLinkSecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: AfyaLink-IaC-Server
+
+Outputs:
+  VPCId:
+    Description: Created VPC ID
+    Value: !Ref AfyaLinkVPC
+
+  SubnetId:
+    Description: Created public subnet ID
+    Value: !Ref AfyaLinkSubnet
+
+  SecurityGroupId:
+    Description: Created security group ID
+    Value: !GetAtt AfyaLinkSecurityGroup.GroupId
+
+  InstanceId:
+    Description: Created EC2 instance ID
+    Value: !Ref AfyaLinkEC2
+
+  PublicIP:
+    Description: Public IP address of EC2
+    Value: !GetAtt AfyaLinkEC2.PublicIp

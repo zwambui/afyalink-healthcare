@@ -1,0 +1,5 @@
+AfyaLink Cloud Storage
+Project: Healthcare Management System
+Environment: Development
+Purpose: AWS S3 storage demonstration.
+Data: Fictional sample data only.

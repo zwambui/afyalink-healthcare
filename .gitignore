@@ -1,14 +1,17 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-1/
 venv/
 .env
+.env.docker
 .pytest_cache/
 *.db
 
-.env.docker
-.venv-1/
+# Temporary AWS configuration files
 ssm-db-setup.json
 verify-db.json
 verify-db-name.json
 
+# Private SSH keys
+*.pem
